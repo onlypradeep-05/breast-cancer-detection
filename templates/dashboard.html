@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="fw-bold mb-1"><i class="fa-solid fa-chart-line text-primary"></i> Analytics Dashboard</h1>
+            <p class="text-muted mb-0">Overview of Machine Learning model activity and diagnostic distribution.</p>
+        </div>
+        <a href="/" class="btn btn-primary rounded-pill fw-bold shadow-sm">
+            <i class="fa-solid fa-plus me-1"></i> New Prediction
+        </a>
+    </div>
+
+    <!-- Metric Cards (KPIs) -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 bg-primary text-white p-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="mb-0 text-white-50 small text-uppercase fw-bold">Total Scans</p>
+                        <h2 class="fw-bold mb-0">{{ stats.total_cases }}</h2>
+                    </div>
+                    <i class="fa-solid fa-hospital-user fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 bg-success text-white p-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="mb-0 text-white-50 small text-uppercase fw-bold">Benign Cases</p>
+                        <h2 class="fw-bold mb-0">{{ stats.benign_count }}</h2>
+                    </div>
+                    <i class="fa-solid fa-shield-heart fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 bg-danger text-white p-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="mb-0 text-white-50 small text-uppercase fw-bold">Malignant Cases</p>
+                        <h2 class="fw-bold mb-0">{{ stats.malignant_count }}</h2>
+                    </div>
+                    <i class="fa-solid fa-triangle-exclamation fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-4 bg-dark text-white p-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="mb-0 text-white-50 small text-uppercase fw-bold">Model Accuracy</p>
+                        <h2 class="fw-bold mb-0">{{ stats.model_accuracy }}%</h2>
+                    </div>
+                    <i class="fa-solid fa-bullseye fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-4 mb-4">
+        <!-- Doughnut Distribution Chart -->
+        <div class="col-md-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie text-secondary me-2"></i> Diagnosis Ratio</h5>
+                <div style="height: 250px; position: relative;">
+                    <canvas id="ratioChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monthly Trend Chart -->
+        <div class="col-md-7">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-column text-secondary me-2"></i> Monthly Diagnosis Trend</h5>
+                <div style="height: 250px; position: relative;">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Patient Logs Table -->
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-clock-rotate-left text-secondary me-2"></i> Recent Patient Logs</h5>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Patient ID</th>
+                        <th>Date</th>
+                        <th>Diagnosis</th>
+                        <th>AI Confidence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in stats.recent_history %}
+                    <tr>
+                        <td class="fw-bold">{{ record.patient_id }}</td>
+                        <td>{{ record.date }}</td>
+                        <td>
+                            <span class="badge bg-{{ 'danger' if record.diagnosis == 'Malignant' else 'success' }} rounded-pill px-3 py-2">
+                                {{ record.diagnosis }}
+                            </span>
+                        </td>
+                        <td>{{ record.confidence }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Chart Scripts (Safely written for VS Code parser) -->
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const benignCount = Number('{{ stats.benign_count | default(0) }}') || 0;
+        const malignantCount = Number('{{ stats.malignant_count | default(0) }}') || 0;
+
+        // 1. Ratio Chart
+        const ratioCanvas = document.getElementById("ratioChart");
+        if (ratioCanvas) {
+            new Chart(ratioCanvas.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Benign', 'Malignant'],
+                    datasets: [{
+                        data: [benignCount, malignantCount],
+                        backgroundColor: ['#198754', '#dc3545'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        // 2. Trend Bar Chart
+        const trendCanvas = document.getElementById("trendChart");
+        if (trendCanvas) {
+            new Chart(trendCanvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Current'],
+                    datasets: [
+                        { label: 'Benign', data: [14, 20, 18, 22, 17, benignCount], backgroundColor: '#198754' },
+                        { label: 'Malignant', data: [6, 9, 12, 8, 10, malignantCount], backgroundColor: '#dc3545' }
+                    ]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    responsive: true,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

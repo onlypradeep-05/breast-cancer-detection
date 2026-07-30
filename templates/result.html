@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header & Download Action -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="fa-solid fa-file-csv text-primary"></i> Batch Prediction Results</h2>
+            <p class="text-muted mb-0">Overview of diagnostic predictions for uploaded patient records.</p>
+        </div>
+        <a href="/download" class="btn btn-success rounded-pill fw-bold shadow-sm px-4">
+            <i class="fa-solid fa-download me-2"></i> Download Results CSV
+        </a>
+    </div>
+
+    <!-- Doughnut Chart Section -->
+    <div class="row mb-4 justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 text-center">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie me-2 text-secondary"></i> Diagnosis Distribution</h5>
+                <div style="height: 220px; position: relative;">
+                    <canvas id="resultChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Predictions Data Table -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-table me-2 text-secondary"></i> Detailed Patient Logs</h5>
+        <div class="table-responsive">
+            {{ tables | safe }}
+        </div>
+    </div>
+</div>
+
+<!-- Scripts (Chart.js & DataTables) -->
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Safe Jinja parsing to avoid JS editor false-positives
+        const benignCount = Number('{{ benign | default(0) }}') || 0;
+        const malignantCount = Number('{{ malignant | default(0) }}') || 0;
+
+        // 1. Doughnut Chart
+        const chartCanvas = document.getElementById("resultChart");
+        if (chartCanvas) {
+            new Chart(chartCanvas.getContext('2d'), {
+                type: "doughnut",
+                data: {
+                    labels: ["Benign", "Malignant"],
+                    datasets: [{
+                        data: [benignCount, malignantCount],
+                        backgroundColor: ['#198754', '#dc3545'],
+                        hoverOffset: 6,
+                        borderWidth: 2
+                    }]
+                },
+                options: { 
+                    maintainAspectRatio: false, 
+                    plugins: { legend: { position: 'bottom' } } 
+                }
+            });
+        }
+
+        // 2. DataTables Search & Color Coding
+        if (window.jQuery && $('#resultsTable').length) {
+            $('#resultsTable').DataTable({
+                pageLength: 10,
+                lengthMenu: [5, 10, 25, 50, 100],
+                language: {
+                    search: "_INPUT_",
+                    searchPlaceholder: "Search records..."
+                },
+                createdRow: function (row, data, dataIndex) {
+                    const rowText = $(row).text().toLowerCase();
+                    if (rowText.includes('malignant')) {
+                        $(row).addClass('table-danger');
+                    } else if (rowText.includes('benign')) {
+                        $(row).addClass('table-success');
+                    }
+                }
+            });
+            
+            // Bootstrap inputs styling
+            $('.dataTables_filter input').addClass('form-control shadow-sm');
+            $('.dataTables_length select').addClass('form-select shadow-sm');
+        }
+    });
+</script>
+{% endblock %}

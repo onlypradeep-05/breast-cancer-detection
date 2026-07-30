@@ -1,0 +1,230 @@
+body {
+    background: #f4f7fc;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.hero {
+    padding: 40px;
+    text-align: center;
+    background: linear-gradient(135deg, #0d6efd, #3b82f6);
+    color: white;
+    border-radius: 20px;
+    margin-bottom: 30px;
+}
+
+.hero h1 {
+    font-size: 45px;
+    font-weight: bold;
+    color: white;
+}
+
+.hero p {
+    font-size: 18px;
+    color: #f8f9fa;
+}
+
+.container {
+    margin-top: 40px;
+    margin-bottom: 40px;
+    background: white;
+    padding: 40px;
+    border-radius: 20px;
+    box-shadow: 0 0 20px rgba(0,0,0,.08);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 15px;
+}
+
+input {
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+    transition: .3s;
+}
+
+input:focus {
+    border-color: #0d6efd;
+    outline: none;
+    box-shadow: 0 0 10px rgba(13,110,253,.3);
+}
+
+button {
+    margin-top: 30px;
+}
+
+.result {
+    margin-top: 40px;
+    text-align: center;
+}
+
+.card {
+    border: none;
+    border-radius: 15px;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    transition: .3s;
+}
+
+.btn {
+    border-radius: 10px;
+    font-weight: bold;
+}
+
+/* --- MULTI-STEP FORM WIZARD STYLES --- */
+
+/* Hide all steps by default */
+.form-step {
+    display: none;
+    animation: fadeIn 0.4s ease-in-out;
+}
+
+/* Show only the active step */
+.active-step {
+    display: block;
+}
+
+/* Gauge center text positioning */
+.gauge-percentage {
+    position: absolute; 
+    top: 60%; 
+    left: 50%; 
+    transform: translate(-50%, -50%); 
+    font-size: 28px; 
+    font-weight: 800;
+    color: #333;
+}
+
+/* Animations */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.slide-down {
+    animation: slideDown 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-30px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Input Interactive States */
+input {
+    background-color: #f8f9fa;
+}
+
+input:focus {
+    background-color: #ffffff;
+    border-color: #0d6efd;
+    box-shadow: 0 0 12px rgba(13,110,253,.25);
+    transform: scale(1.02);
+}
+
+/* Show a subtle green border when an input has data */
+input:not(:placeholder-shown):valid {
+    border-color: #198754;
+    background-color: #f0fdf4;
+}
+
+/* Animation for the Auto-Fill flash effect */
+.flash-success {
+    animation: flashGreen 0.8s;
+}
+
+@keyframes flashGreen {
+    0% { background-color: #198754; color: white; }
+    100% { background-color: #f0fdf4; color: inherit; }
+}
+
+/* --- DARK MODE VARIABLES & STYLES --- */
+:root {
+    --bg-color: #f4f7fc;
+    --card-bg: #ffffff;
+    --text-main: #333333;
+    --text-muted: #6c757d;
+    --input-bg: #f8f9fa;
+    --overlay-bg: rgba(255,255,255,0.8);
+}
+
+body.dark-mode {
+    --bg-color: #121212;
+    --card-bg: #1e1e1e;
+    --text-main: #f1f1f1;
+    --text-muted: #aaaaaa;
+    --input-bg: #2d2d2d;
+    --overlay-bg: rgba(18,18,18,0.8);
+    background-color: var(--bg-color);
+    color: var(--text-main);
+    transition: background-color 0.4s, color 0.4s;
+}
+
+body.dark-mode .card {
+    background-color: var(--card-bg);
+    color: var(--text-main);
+    border-color: #333 !important;
+}
+
+body.dark-mode input {
+    background-color: var(--input-bg);
+    color: white;
+    border-color: #444;
+}
+
+body.dark-mode input:focus {
+    background-color: #3a3a3a;
+}
+
+body.dark-mode h1, body.dark-mode h2, body.dark-mode h4, body.dark-mode h5 {
+    color: var(--text-main) !important;
+}
+
+body.dark-mode .text-muted {
+    color: var(--text-muted) !important;
+}
+
+body.dark-mode .list-group-item {
+    color: var(--text-main);
+}
+
+/* --- DRAG AND DROP ZONE --- */
+.drop-zone {
+    border: 3px dashed #0d6efd;
+    border-radius: 15px;
+    padding: 40px 20px;
+    cursor: pointer;
+    background-color: rgba(13, 110, 253, 0.02);
+    transition: all 0.3s ease;
+}
+
+.drop-zone:hover, .drop-zone.dragover {
+    background-color: rgba(13, 110, 253, 0.1);
+    transform: scale(1.02);
+    border-color: #0b5ed7;
+}
+
+/* Gauge Text adjustment for Dark mode */
+body.dark-mode .gauge-percentage {
+    color: #f1f1f1;
+}
+
+/* --- DASHBOARD SPECIFIC STYLES --- */
+body.dark-mode .table {
+    color: var(--text-main);
+}
+body.dark-mode .table-light {
+    background-color: #2a2a2a;
+    color: #f1f1f1;
+}
+body.dark-mode .table-light th {
+    background-color: #2a2a2a;
+    border-color: #444;
+}
+body.dark-mode .table td, body.dark-mode .table th {
+    border-color: #444;
+}

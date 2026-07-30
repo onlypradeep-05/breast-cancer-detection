@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero text-center shadow-sm">
+    <h1>Early Breast Cancer Detection</h1>
+    <p>Predict whether a breast tumor is Benign or Malignant using Machine Learning.</p>
+</div>
+
+<!-- Drag and Drop CSV Upload -->
+<div class="card shadow-sm mb-5">
+    <div class="card-body text-center p-5">
+        <h2>📂 Batch Prediction (CSV)</h2>
+        <p class="text-muted">Upload a patient dataset to predict multiple cases at once.</p>
+        
+        <form action="/predict_csv" method="POST" enctype="multipart/form-data" onsubmit="handleLoading(event)" id="uploadForm">
+            <!-- Interactive Drop Zone -->
+            <div id="dropZone" class="drop-zone my-4" onclick="document.getElementById('fileInput').click()">
+                <i class="fa-solid fa-cloud-arrow-up fa-3x text-primary mb-3"></i>
+                <h5 id="dropText">Drag & Drop your .csv file here</h5>
+                <p class="text-muted small">or click to browse files</p>
+                <input type="file" name="file" id="fileInput" accept=".csv" class="d-none" required onchange="handleFile(this.files)">
+            </div>
+            
+            <button class="btn btn-success px-5 rounded-pill fw-bold" id="uploadBtn" disabled>
+                <i class="fa-solid fa-file-csv"></i> Upload & Predict
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Advanced Prediction Results Block -->
+{% if prediction %}
+<div class="card shadow-lg border-{{ alert }} mb-5 slide-down">
+    <div class="card-header bg-{{ alert }} text-white text-center py-3">
+        <h2 class="mb-0 fw-bold">Diagnosis: {{ prediction }}</h2>
+    </div>
+    <div class="card-body p-4">
+        <div class="row align-items-center">
+            
+            <!-- Gauge Chart -->
+            <div class="col-md-4 text-center border-end">
+                <h5 class="text-muted fw-bold mb-3">AI Confidence</h5>
+                <div style="width: 200px; margin: 0 auto; position: relative;">
+                    <canvas id="confidenceGauge"></canvas>
+                    <div class="gauge-percentage">{{ confidence }}%</div>
+                </div>
+            </div>
+
+            <!-- Radar Chart (Patient vs Averages) -->
+            <div class="col-md-4 text-center border-end">
+                <h5 class="text-muted fw-bold mb-3">Tumor Profile</h5>
+                <canvas id="radarChart" style="max-height: 220px;"></canvas>
+            </div>
+
+            <!-- Feature Importance -->
+            <div class="col-md-4">
+                <h5 class="text-muted fw-bold mb-3"><i class="fa-solid fa-microscope"></i> Key Indicators</h5>
+                <ul class="list-group list-group-flush">
+                    {% for feature in top_features %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0 border-secondary-subtle">
+                        {{ feature.name }}
+                        <span class="badge bg-{{ 'danger' if feature.direction == 'Increased Risk' else 'success' }} rounded-pill">
+                            {{ feature.direction }}
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Initialize Both Charts on Load (This ONLY runs if a prediction exists)
+   document.addEventListener("DOMContentLoaded", function() {
+    // Wrap Jinja variables in strings so VS Code's JS parser doesn't break
+    const confidenceVal = Number('{{ confidence }}') || 0;
+    const radarData = JSON.parse('{{ radar_data | tojson | safe }}');
+    const alertColor = '{{ "#198754" if alert == "success" else "#dc3545" }}';
+
+    // 1. Confidence Gauge
+    const gaugeCtx = document.getElementById("confidenceGauge").getContext('2d');
+    new Chart(gaugeCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Confidence', 'Uncertainty'],
+            datasets: [{
+                data: [confidenceVal, 100 - confidenceVal],
+                backgroundColor: [alertColor, 'rgba(200, 200, 200, 0.2)'],
+                borderWidth: 0
+            }]
+        },
+        options: { rotation: -90, circumference: 180, cutout: '80%', plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+    });
+
+    // 2. Radar Chart
+    const radarCtx = document.getElementById("radarChart").getContext('2d');
+    new Chart(radarCtx, {
+        type: 'radar',
+        data: {
+            labels: ['Radius', 'Texture', 'Perimeter', 'Area', 'Smoothness'],
+            datasets: [
+                {
+                    label: 'This Patient',
+                    data: radarData,
+                    backgroundColor: 'rgba(13, 110, 253, 0.4)',
+                    borderColor: '#0d6efd',
+                    pointBackgroundColor: '#0d6efd',
+                    borderWidth: 2
+                }
+            ]
+        },
+        options: {
+            scales: { r: { ticks: { display: false }, grid: { color: 'rgba(150, 150, 150, 0.2)' } } },
+            plugins: { legend: { display: false } }
+        }
+    });
+    
+    const alertCard = document.querySelector('.border-{{ alert }}');
+    if (alertCard) {
+        window.scrollTo({ top: alertCard.offsetTop - 50, behavior: 'smooth' });
+    }
+});
+</script>
+{% endif %}
+
+<!-- INTERACTIVE MULTI-STEP FORM -->
+<div class="card shadow-lg mb-5">
+    <div class="card-body p-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="mb-0">Manual Patient Entry</h2>
+            <div>
+                <button type="button" class="btn btn-outline-success btn-sm me-2" onclick="fillSampleData('benign')">
+                    <i class="fa-solid fa-magic"></i> Auto-Fill Benign
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" onclick="fillSampleData('malignant')">
+                    <i class="fa-solid fa-magic"></i> Auto-Fill Malignant
+                </button>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress mb-4" style="height: 10px;">
+            <div id="formProgress" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 33%;"></div>
+        </div>
+
+        <form id="predictionForm" action="/predict" method="POST" onsubmit="handleLoading(event)">
+            
+            <!-- STEP 1: Mean Features -->
+            <div class="form-step active-step" id="step1">
+                <h4 class="text-primary border-bottom pb-2 mb-4">Step 1 of 3: Mean Features</h4>
+                <div class="grid">
+                    <input type="number" step="any" name="feature0" placeholder="Mean Radius" data-bs-toggle="tooltip" title="Distance from center to perimeter" required>
+                    <input type="number" step="any" name="feature1" placeholder="Mean Texture" data-bs-toggle="tooltip" title="Standard deviation of gray-scale" required>
+                    <input type="number" step="any" name="feature2" placeholder="Mean Perimeter" required>
+                    <input type="number" step="any" name="feature3" placeholder="Mean Area" required>
+                    <input type="number" step="any" name="feature4" placeholder="Mean Smoothness" required>
+                    <input type="number" step="any" name="feature5" placeholder="Mean Compactness" required>
+                    <input type="number" step="any" name="feature6" placeholder="Mean Concavity" required>
+                    <input type="number" step="any" name="feature7" placeholder="Mean Concave Points" required>
+                    <input type="number" step="any" name="feature8" placeholder="Mean Symmetry" required>
+                    <input type="number" step="any" name="feature9" placeholder="Mean Fractal Dimension" required>
+                </div>
+                <div class="text-end mt-4">
+                    <button type="button" class="btn btn-primary px-5" onclick="nextStep(1)">Next <i class="fa-solid fa-arrow-right"></i></button>
+                </div>
+            </div>
+
+            <!-- STEP 2: Error Features -->
+            <div class="form-step" id="step2">
+                <h4 class="text-primary border-bottom pb-2 mb-4">Step 2 of 3: Error Features (Standard Error)</h4>
+                <div class="grid">
+                    <input type="number" step="any" name="feature10" placeholder="Radius Error" required>
+                    <input type="number" step="any" name="feature11" placeholder="Texture Error" required>
+                    <input type="number" step="any" name="feature12" placeholder="Perimeter Error" required>
+                    <input type="number" step="any" name="feature13" placeholder="Area Error" required>
+                    <input type="number" step="any" name="feature14" placeholder="Smoothness Error" required>
+                    <input type="number" step="any" name="feature15" placeholder="Compactness Error" required>
+                    <input type="number" step="any" name="feature16" placeholder="Concavity Error" required>
+                    <input type="number" step="any" name="feature17" placeholder="Concave Points Error" required>
+                    <input type="number" step="any" name="feature18" placeholder="Symmetry Error" required>
+                    <input type="number" step="any" name="feature19" placeholder="Fractal Dimension Error" required>
+                </div>
+                <div class="d-flex justify-content-between mt-4">
+                    <button type="button" class="btn btn-secondary px-4" onclick="prevStep(2)"><i class="fa-solid fa-arrow-left"></i> Previous</button>
+                    <button type="button" class="btn btn-primary px-5" onclick="nextStep(2)">Next <i class="fa-solid fa-arrow-right"></i></button>
+                </div>
+            </div>
+
+            <!-- STEP 3: Worst Features -->
+            <div class="form-step" id="step3">
+                <h4 class="text-primary border-bottom pb-2 mb-4">Step 3 of 3: Worst Features (Extremes)</h4>
+                <div class="grid">
+                    <input type="number" step="any" name="feature20" placeholder="Worst Radius" required>
+                    <input type="number" step="any" name="feature21" placeholder="Worst Texture" required>
+                    <input type="number" step="any" name="feature22" placeholder="Worst Perimeter" required>
+                    <input type="number" step="any" name="feature23" placeholder="Worst Area" required>
+                    <input type="number" step="any" name="feature24" placeholder="Worst Smoothness" required>
+                    <input type="number" step="any" name="feature25" placeholder="Worst Compactness" required>
+                    <input type="number" step="any" name="feature26" placeholder="Worst Concavity" required>
+                    <input type="number" step="any" name="feature27" placeholder="Worst Concave Points" required>
+                    <input type="number" step="any" name="feature28" placeholder="Worst Symmetry" required>
+                    <input type="number" step="any" name="feature29" placeholder="Worst Fractal Dimension" required>
+                </div>
+                <div class="d-flex justify-content-between mt-4">
+                    <button type="button" class="btn btn-secondary px-4" onclick="prevStep(3)"><i class="fa-solid fa-arrow-left"></i> Previous</button>
+                    <button type="submit" class="btn btn-success px-5 fw-bold"><i class="fa-solid fa-stethoscope"></i> Predict Diagnosis</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Global Scripts -->
+<script>
+    // --- SAFE LOADING SUBMIT HANDLER ---
+    function handleLoading(e) {
+        if (typeof showLoading === 'function') {
+            showLoading();
+        }
+    }
+
+    // --- DRAG AND DROP LOGIC ---
+    const dropZone = document.getElementById('dropZone');
+    
+    if (dropZone) {
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) {
+                document.getElementById('fileInput').files = e.dataTransfer.files;
+                handleFile(e.dataTransfer.files);
+            }
+        });
+    }
+
+    function handleFile(files) {
+        if(files.length > 0) {
+            document.getElementById('dropText').innerHTML = `<i class="fa-solid fa-file-circle-check text-success"></i> ${files[0].name}`;
+            document.getElementById('uploadBtn').disabled = false;
+            dropZone.style.borderColor = '#198754';
+            dropZone.style.backgroundColor = 'rgba(25, 135, 84, 0.05)';
+        }
+    }
+
+    // --- MULTI-STEP FORM LOGIC WITH VALIDATION ---
+    function nextStep(currentStep) {
+        const currentStepEl = document.getElementById(`step${currentStep}`);
+        const inputs = currentStepEl.querySelectorAll('input');
+        let isValid = true;
+
+        inputs.forEach(input => {
+            if (!input.checkValidity()) {
+                input.reportValidity();
+                isValid = false;
+                return false;
+            }
+        });
+
+        if (!isValid) return;
+
+        currentStepEl.classList.remove('active-step');
+        document.getElementById(`step${currentStep + 1}`).classList.add('active-step');
+        updateProgress(currentStep + 1);
+    }
+
+    function prevStep(currentStep) {
+        document.getElementById(`step${currentStep}`).classList.remove('active-step');
+        document.getElementById(`step${currentStep - 1}`).classList.add('active-step');
+        updateProgress(currentStep - 1);
+    }
+
+    function updateProgress(step) {
+        const progressBar = document.getElementById('formProgress');
+        let percentage = (step / 3) * 100;
+        progressBar.style.width = percentage + '%';
+        
+        if(step === 3) {
+            progressBar.classList.remove('bg-primary');
+            progressBar.classList.add('bg-success');
+        } else {
+            progressBar.classList.add('bg-primary');
+            progressBar.classList.remove('bg-success');
+        }
+    }
+
+    // --- AUTO-FILL DATA LOGIC ---
+    function fillSampleData(type) {
+        const benign = [13.54, 14.36, 87.46, 566.3, 0.09779, 0.08129, 0.06664, 0.04781, 0.1885, 0.05766, 0.2699, 0.7886, 2.058, 23.56, 0.008462, 0.0146, 0.02387, 0.01315, 0.0198, 0.0023, 15.11, 19.26, 99.7, 711.2, 0.144, 0.1773, 0.239, 0.1288, 0.2977, 0.07259];
+        const malignant = [20.57, 17.77, 132.9, 1326.0, 0.08474, 0.07864, 0.0869, 0.07017, 0.1812, 0.05667, 0.5435, 0.7339, 3.398, 74.08, 0.005225, 0.01308, 0.0186, 0.0134, 0.01389, 0.003532, 24.99, 23.41, 158.8, 1956.0, 0.1238, 0.1866, 0.2416, 0.186, 0.275, 0.08902];
+        
+        const dataToLoad = type === 'benign' ? benign : malignant;
+        
+        for(let i = 0; i < 30; i++) {
+            const input = document.getElementsByName('feature' + i)[0];
+            if (input) input.value = dataToLoad[i];
+        }
+        
+        const inputs = document.querySelectorAll('#predictionForm input');
+        inputs.forEach(input => {
+            input.classList.add('flash-success');
+            setTimeout(() => input.classList.remove('flash-success'), 800);
+        });
+        
+        document.getElementById('step1').classList.remove('active-step');
+        document.getElementById('step2').classList.remove('active-step');
+        document.getElementById('step3').classList.add('active-step');
+        updateProgress(3);
+    }
+</script>
+{% endblock %}
